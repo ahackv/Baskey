@@ -15,7 +15,7 @@ async function signature(secret,txt){const e=new TextEncoder();const key=await c
 const same=(a,b)=>a.length===b.length&&[...a].reduce((r,c,i)=>r|(c.charCodeAt(0)^b.charCodeAt(i)),0)===0;
 function shortText(v,n){return typeof v==='string'&&v.length>0&&v.length<=n}
 async function provider(path,env,options={}){
- const res=await fetch(api+path,{...options,headers:{authorization:'Bearer '+env.HAI_API_KEY,'content-type':'application/json',...options.headers},signal:AbortSignal.timeout(12000)});
+ const res=await fetch(api+path,{...options,redirect:'error',headers:{authorization:'Bearer '+env.HAI_API_KEY,'content-type':'application/json',...options.headers},signal:AbortSignal.timeout(12000)});
  if(!res.ok)throw new Error(res.status===401||res.status===403?'H could not authorise this account.':res.status===429?'H has reached its usage limit.':'H could not complete this request.');
  if(res.status===204)return {};
  const body=await res.text();return body?JSON.parse(body):{};
@@ -23,18 +23,26 @@ async function provider(path,env,options={}){
 export async function liveRoute(req,env){
  const u=new URL(req.url),route=u.pathname.replace('/api/live/','');
  const configured=Boolean(env.HAI_API_KEY),freeEnabled=env.HAI_FREE_EVENT_CREDITS==='confirmed';
- const owner=req.headers.get('oai-authenticated-user-id'),profiles=shopperProfiles(env,owner);
- if(route==='config'&&req.method==='GET')return json({configured,freeEnabled,connectedShops:Object.keys(profiles)});
- if(req.method!=='POST'||!['start','status','cancel'].includes(route))return json({error:'Method unavailable.'},405);
- if(!configured||!freeEnabled)return json({error:'Live runs require an H key with confirmed no-charge event allocation.'},503);
+ const owner=req.headers.get('oai-authenticated-user-id');
+ const tabKey=req.headers.get('x-basketpilot-h-key');
+ if(route==='config'&&req.method==='GET'&&!tabKey)return json({configured,freeEnabled,connectedShops:Object.keys(shopperProfiles(env,owner))});
+ if(req.method!=='POST'||!['config','start','status','cancel'].includes(route))return json({error:'Method unavailable.'},405);
  if(req.headers.get('origin')!==u.origin)return json({error:'Open the retailer check on BasketPilot.'},403);
- if(!owner)return json({error:'Sign in to this site to use event credits.'},403);
+ if(!owner)return json({error:'Sign in to BasketPilot to use H event credits.'},403);
+ if(tabKey){
+   if(u.protocol!=='https:'||u.search||!/^[\x21-\x7e]+$/.test(tabKey)||tabKey.length<12||tabKey.length>512||req.headers.get('x-basketpilot-free-credits')!=='confirmed')return json({error:'Enter a valid H key over HTTPS and confirm free event credits.'},400);
+   env={HAI_API_KEY:tabKey};
+ }
+ const profiles=tabKey?{}:shopperProfiles(env,owner);
+ if(!tabKey&&(!configured||!freeEnabled))return json({error:'Live runs require an H key with confirmed no-charge event allocation.'},503);
+ if(route==='config')return json({configured:true,freeEnabled:true,connectedShops:Object.keys(profiles)});
  const text=await req.text();if(text.length>16000)return json({error:'List is too long.'},400);
  let b;try{b=JSON.parse(text)}catch{return json({error:'Invalid request.'},400)}
  try{
  if(route==='start'){
  const store=Object.hasOwn(sites,b.shop)&&sites[b.shop];
  const readOnly=b.readOnly===true;
+ if(tabKey&&(!readOnly||b.useConnectedBasket===true))return json({error:'A personal tab key supports only anonymous read-only shelf checks.'},403);
  if(!store||!Array.isArray(b.items)||!b.items.length||b.items.length>24||!b.items.every(i=>shortText(i?.name,120)&&shortText(i?.pack,80)&&Number.isInteger(i.quantity)&&i.quantity>0&&i.quantity<=99)||!shortText(b.requestId,60)||!/^[\da-f-]{36}$/i.test(b.requestId)||typeof b.postcode!=='string'||(b.postcode&&!/^[A-Z0-9 ]{2,9}$/i.test(b.postcode)))return json({error:'Check the grocery list and UK postcode.'},400);
  if(readOnly&&(b.useConnectedBasket===true||b.postcode||b.items.length>3||!b.items.every(i=>shortText(i.url,600))||new Set(b.items.map(i=>i.url)).size!==b.items.length))return json({error:'A shelf check needs one to three distinct public products and an anonymous retailer session.'},400);
  for(const item of b.items){

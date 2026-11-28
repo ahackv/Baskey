@@ -3,6 +3,8 @@ const shops = {
   sainsburys: {name: 'Sainsbury’s', origin: 'https://www.sainsburys.co.uk', path: /^\/groceries\/product\/[a-z0-9-]+\/?$/}
 };
 
+let tabKey = '';
+let connectionDialog;
 let run;
 let currentDialog;
 let refreshDialog = () => {};
@@ -26,10 +28,17 @@ function link(text, href) {
 }
 
 async function api(route, payload) {
+  const personal = Boolean(tabKey);
+  if (personal && (location.protocol !== 'https:' || !['config','start','status','cancel'].includes(route))) throw Error('Open the HTTPS BasketPilot site to use your H key.');
+  const post = personal || Boolean(payload);
+  const headers = post ? {'Content-Type':'application/json'} : {};
+  if (personal) {
+    headers['x-basketpilot-h-key'] = tabKey;
+    headers['x-basketpilot-free-credits'] = 'confirmed';
+  }
   const response = await fetch('/api/live/' + route, {
-    method: payload ? 'POST' : 'GET',
-    cache: 'no-store',
-    ...(payload ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)} : {})
+    method: post ? 'POST' : 'GET', mode:'same-origin', credentials:'same-origin', redirect:'error', cache:'no-store', headers,
+    ...(post ? {body:JSON.stringify(payload || {})} : {})
   });
   let data;
   try { data = await response.json(); }
@@ -149,7 +158,7 @@ export function openHCheck(carts, selectedCardIds = []) {
       <label>Shop <select name="shop"></select></label>
       <details><summary>Retailer product links</summary><ul data-items></ul></details>
       <label data-profile hidden><input name="connected" type="checkbox"> Use my connected retailer basket and add missing packs</label>
-      <p data-access></p>
+      <p data-access></p><button type="button" class="quiet" data-connect hidden>Connect my H event credits</button>
       <button type="submit" class="primary" disabled>Start retailer check</button>
     </form>
     <div role="status" aria-live="polite" data-status></div><div data-watch></div>
@@ -192,7 +201,8 @@ export function openHCheck(carts, selectedCardIds = []) {
       typeof item.name === 'string' && item.name.trim() && item.name.length <= 120 &&
       typeof item.pack === 'string' && item.pack.trim() && item.pack.length <= 80 &&
       item.url && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 99);
-    submit.disabled = busy || !ready || !complete;
+    submit.disabled = busy || !ready || !complete || Boolean(tabKey);
+    el('connect').hidden = busy || (ready && !tabKey) || !config && !configError;
     let access = 'Checking whether free H access is available…';
     if (!available.length) access = 'H can check Tesco and Sainsbury’s. Use the retailer links in your order review for this shop.';
     else if (configError || (config && !ready)) access = 'Free H checks are unavailable here. Open the retailer product links and add the listed quantities yourself.';
@@ -200,6 +210,7 @@ export function openHCheck(carts, selectedCardIds = []) {
     else if (ready) access = connected.checked
       ? 'H will use your connected account and can add packs to its draft basket. You pay only when you check out yourself.'
       : 'The check uses free event credits and opens a separate draft basket.';
+    if (tabKey) access = 'Your personal connection supports read-only shelf checks. Open the connection panel to test Tesco.';
     el('access').textContent = access;
     const status = run ? shops[run.payload.shop].name + ' · ' + run.message : '';
     if (el('status').textContent !== status) el('status').textContent = status;
@@ -232,6 +243,7 @@ export function openHCheck(carts, selectedCardIds = []) {
     poll(run);
   };
   el('stop').onclick = () => { if (['running','interrupted'].includes(run?.phase)) cancel(run); };
+  el('connect').onclick = () => { dialog.close(); openHConnection(); };
   el('close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
     if (currentDialog === dialog) { currentDialog = null; refreshDialog = () => {}; }
@@ -409,4 +421,15 @@ export function beginShelfCheck(items, selectedCardIds, onUpdate) {
   }
   start();
   return {cancel:stop};
+}
+export function openHConnection(){
+ if(connectionDialog?.open)return;
+ const d=document.createElement('dialog');connectionDialog=d;d.className='shop-dialog';d.setAttribute('aria-label','Connect your H account');
+ d.innerHTML='<h2>Connect your H event credits</h2><form><p>Use your H key in this tab to read a Tesco product price. Closing the tab clears the key.</p><label>H API key<input type="password" name="key" autocomplete="off" required placeholder="Paste the actual key"></label><label><input type="checkbox" required> Use my free event credits</label><button class="primary">Test on Tesco</button></form><p role="status"></p><button type="button" class="quiet">Close</button>';
+ document.body.append(d);d.showModal();const status=d.querySelector('[role=status]'),f=d.querySelector('form');
+ d.querySelector('.quiet').onclick=()=>d.close();d.onclose=()=>d.remove();
+ f.onsubmit=async e=>{e.preventDefault();const key=f.elements.key.value.trim();if(!/^hk-[A-Za-z0-9_.-]{12,}$/.test(key)){status.textContent='Paste the actual H key only, without a Bearer header.';return;}
+ tabKey=key;f.elements.key.value='';f.querySelector('button').disabled=true;status.textContent='Starting a read-only Tesco check…';
+ try{const d=await (await fetch('/data/shop-offers.json')).json();const offer=d.offers.find(o=>o.id==='tesco-256174499');if(!offer)throw Error('Example pack unavailable.');window.dispatchEvent(new Event('basketpilot:h-connected'));beginShelfCheck([{label:offer.name,pack:offer.pack,qty:1,offers:{tesco:offer}}],[],s=>{status.textContent=[s.status,s.evidence].filter(Boolean).join(' ');if(['done','error','unavailable','stopped'].includes(s.phase))f.querySelector('button').disabled=false;});}catch{status.textContent='The test could not start. Check the key and try again.';f.querySelector('button').disabled=false;}
+ };
 }

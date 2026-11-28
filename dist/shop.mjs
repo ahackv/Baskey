@@ -2,7 +2,7 @@ import {cardCatalogue, loadWallet} from './wallet.mjs';
 import {staples, resolveList, quoteList} from './shop-quote.mjs';
 import {money} from './planning.mjs';
 import {icon} from './icons.mjs';
-import {openHCheck, getHAvailability, beginShelfCheck} from './shop-handoff.mjs';
+import {openHConnection, openHCheck, getHAvailability, beginShelfCheck} from './shop-handoff.mjs';
 
 const stage=document.getElementById('stage'),progress=document.getElementById('progress');
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -210,3 +210,6 @@ cardsPage('replace');
 loadData().then(()=>{if(step===1)updateList();});
 
 getHAvailability().then(available=>{hAvailable=available;if(step===1)updateList();}).catch(()=>{});
+
+window.addEventListener('basketpilot:h-connected',()=>{getHAvailability().then(available=>{hAvailable=available;if(step===1)updateList();});});
+if(new URL(location.href).searchParams.get('connect')==='h')openHConnection();
