@@ -275,9 +275,9 @@ function shelfSelection(items, cards) {
       const name = offer?.name, pack = offer?.pack || item.pack || '1 listed pack';
       if (!url || urls.has(url) || !name || name.length > 120 || pack.length > 80 || offer.available === false) continue;
       urls.add(url);
-      lines.push({name, pack, quantity: item.qty, url, hasOffer: cards.has(shop) && Number.isSafeInteger(offer.member)});
+      lines.push({name, pack, quantity: item.qty, url, hasOffer: cards.has(shop) && Number.isSafeInteger(offer.member), difference: cards.has(shop) && Number.isSafeInteger(offer.member) ? Math.max(0,offer.regular-offer.member)*item.qty : 0});
     }
-    lines.sort((a, b) => Number(b.hasOffer) - Number(a.hasOffer));
+    lines.sort((a, b) => b.difference-a.difference || Number(b.hasOffer)-Number(a.hasOffer));
     return {shop, lines:lines.slice(0, 3)};
   });
   // Within a shopper's supported shops, prefer a real member ticket, then wider coverage.
@@ -350,14 +350,18 @@ function shelfEvidence(answer, lines, shop, receivedAt, startedAt) {
 }
 
 // Starts only when called by the shopper. Reports observations independently of the solver.
-export function beginShelfCheck(items, selectedCardIds, onUpdate) {
+export function beginShelfCheck(items, selectedCardIds, onUpdate, options = {}) {
   const cards = new Set(selectedCardIds);
   if (cards.has('nectar')) cards.add('sainsburys');
   if (cards.has('clubcard')) cards.add('tesco');
-  const {shop, lines} = shelfSelection(items, cards);
+  const selection = shelfSelection(items, cards);
+  const shop = selection.shop;
+  const lines = options.firstOnly ? selection.lines.slice(0,1) : selection.lines.slice(options.remainingOnly ? 1 : 0);
+  const remaining = options.firstOnly ? Math.max(0,selection.lines.length-lines.length) : 0;
+  const product = lines.map(line=>line.name).join(', ');
   let handle, timer, stopped = false, terminal = false, stopSent = false;
   let steps = null, view = null;
-  const update = (phase, status, evidence = '', observations = []) => onUpdate({phase, shop, status, steps, view, evidence, observations});
+  const update = (phase, status, evidence = '', observations = []) => onUpdate({phase, shop, status, steps, view, evidence, observations, remaining, product});
   function finish(phase, status, evidence, observations) {
     clearTimeout(timer);
     terminal = true;
@@ -379,7 +383,7 @@ export function beginShelfCheck(items, selectedCardIds, onUpdate) {
   async function start() {
     if (!lines.length) return finish('unavailable', 'There are no eligible Tesco or Sainsbury’s product pages in this list.');
     update('starting', 'Checking free access for ' + shops[shop].name + '…');
-    const available = await getHAvailability();
+    const available = options.accessConfirmed === true || await getHAvailability();
     if (stopped) return finish('stopped', 'Shelf check stopped before opening the retailer.');
     if (!available) return finish('unavailable', 'Free H access is unavailable. The shopping comparison is ready to use.');
     let result;
