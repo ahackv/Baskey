@@ -29,14 +29,19 @@ function displayLive(){
  if(!panel||!liveCheck)return;
  panel.hidden=false;
  const apply=panel.querySelector('[data-do="apply-h"]');
- apply.hidden=!(step===3&&liveCheck.observations?.length&&!appliedMessage);
+ const pending=['starting','running'].includes(liveCheck.phase);
+ apply.hidden=!(step===3&&!pending&&liveCheck.observations?.length&&!appliedMessage);
+ const more=panel.querySelector('[data-do="more-h"]');
+ more.hidden=pending||!liveCheck.remaining;
+ if(!more.hidden)more.textContent='Check '+plural(liveCheck.remaining,'more pack');
+ panel.querySelector('.live-product').textContent=pending&&liveCheck.product?'Checking '+liveCheck.product+'. You can use the basket estimate now.':'';
  panel.querySelector('.live-delta').textContent=appliedMessage;
  panel.querySelector('strong').textContent='H browser check'+(liveCheck.shop?' · '+liveCheck.shop:'');
  panel.querySelector('p').textContent=liveCheck.status+(Number.isInteger(liveCheck.steps)?' · '+plural(liveCheck.steps,'browser step'):'');
  const evidence=panel.querySelector('pre');evidence.hidden=!liveCheck.evidence;evidence.textContent=liveCheck.evidence||'';
  const watch=panel.querySelector('a');watch.hidden=!liveCheck.view;if(liveCheck.view)watch.href=liveCheck.view;
 }
-function livePanel(){return '<section id="live-check" class="details live-check" aria-live="polite" hidden><strong></strong><p></p><pre hidden></pre><a target="_blank" rel="noopener noreferrer" hidden>Watch the H browser</a><button type="button" class="quiet" data-do="apply-h" hidden>Use H-checked prices</button><p class="live-delta"></p></section>';}
+function livePanel(){return '<section id="live-check" class="details live-check" aria-live="polite" hidden><strong></strong><p></p><p class="live-product"></p><pre hidden></pre><a target="_blank" rel="noopener noreferrer" hidden>Watch the H browser</a><button type="button" class="quiet" data-do="apply-h" hidden>Use H-checked prices</button><button type="button" class="quiet" data-do="more-h" hidden>Check more packs</button><p class="live-delta"></p></section>';}
 
 const intro=(title,sub)=>'<div class="intro"><h1>'+escape(title)+'</h1><p>'+escape(sub)+'</p></div>';
 const button=(id,label,cls='primary',attrs='')=>'<button type="button" class="'+cls+'" data-do="'+id+'" '+attrs+'>'+escape(label)+'</button>';
@@ -82,14 +87,14 @@ function updateList(){
  let summary=some?'Ready to compare':'Your list is empty';
  if(data&&some){const r=resolveList([...checked],text,data);summary=r.unmatched.length?plural(r.unmatched.length,'item')+' to check':plural(r.items.reduce((n,i)=>n+i.qty,0),'pack');}
  stage.querySelector('#list-count').textContent=summary;
- if(hAvailable)stage.querySelector('#entry-notes').textContent='Use commas or new lines. Compare also asks H to check up to three retailer pages.';
+ if(hAvailable)stage.querySelector('#entry-notes').textContent='Use commas or new lines. H checks one pack first. You can check more from the result.';
 }
 function traceRow(c,withSources=false){
  const cheapest=c.offers.length?Math.min(...c.offers.map(o=>o.price)):null;
  const sources=withSources&&c.offers.length?'<small class="offer-links">'+c.offers.map(o=>link(o.url,o.storeName+' at '+(o.at?.slice(11,16)||'unknown time')+' UTC')).join(' · ')+'</small>':'';
  return '<li class="trace-line"><div><strong>'+escape(c.label)+'</strong> <small>'+escape(c.offers.length?c.offers.map(o=>o.storeName+' '+price(o.price)+(o.memberApplied?' with card':'')).join(' · '):'No matching priced pack in this catalogue')+'</small>'+sources+'</div><b>'+escape(cheapest!==null?c.lowest.join(' / ')+' '+price(cheapest):'Unpriced')+'</b></li>';
 }
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
 async function compare(){
  const token=++run;const previous=step;
  activate(2,'<section class="screen check-screen">'+intro('Checking your list','Comparing published pack prices, then adding each shop’s delivery costs.')+'<p class="count" id="check-status" role="status">Opening the price catalogue…</p><div class="progress-track"><i style="width:0%"></i></div><ul class="trace-list" id="checks"></ul>'+livePanel()+'<div class="step-foot">'+button('edit','Back to my list','back')+'</div></section>',previous===3?'replace':'push');
@@ -98,22 +103,25 @@ async function compare(){
    parsed=resolveList([...checked],text,feed);if(!parsed.items.length){listPage('replace');return;}
    if(hAvailable){
      stopCheck();
-     liveControl=beginShelfCheck(parsed.items,[...cards],update=>{if(token===run){liveCheck=update;displayLive();}});
+     startPriceCheck(token,false);
    }
-   const motion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-   const status=stage.querySelector('#check-status'),bar=stage.querySelector('.progress-track i');
-   for(const [i,item] of parsed.items.entries()){
-     if(token!==run)return;
-     const check=quoteList([item],[...cards],feed,overrides).checks[0];
-     stage.querySelector('#checks').insertAdjacentHTML('beforeend',traceRow(check));
-     status.textContent='Checked '+(i+1)+' of '+parsed.items.length+' · Prices from '+feed.date;
-     bar.style.width=(85*(i+1)/parsed.items.length)+'%';
-     await delay(motion?20:Math.min(340,1700/parsed.items.length));
-   }
-   if(token!==run)return;status.textContent='Comparing complete baskets, delivery fees and minimum spends…';bar.style.width='95%';
-   await delay(motion?20:300);if(token!==run)return;
-   result=quoteList(parsed.items,[...cards],feed,overrides);bar.style.width='100%';resultsPage('replace');
+   const quote=quoteList(parsed.items,[...cards],feed,overrides);
+   stage.querySelector('#checks').innerHTML=quote.checks.map(check=>traceRow(check)).join('');
+   stage.querySelector('#check-status').textContent='Compared '+plural(quote.checks.length,'item')+' and delivery fees.';
+   stage.querySelector('.progress-track i').style.width='100%';
+   if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(resolve));
+   if(token!==run)return;
+   result=quote;resultsPage('replace');
  }catch(e){if(token===run){stage.querySelector('#check-status').textContent=e.message||'Could not compare the basket.';}}
+}
+function startPriceCheck(token,remainingOnly){
+ const prior=remainingOnly ? liveCheck : null;
+ if(prior)appliedMessage='';
+ liveControl=beginShelfCheck(parsed.items,[...cards],update=>{
+   if(token!==run)return;
+   liveCheck=prior ? {...update,observations:[...(prior.observations||[]),...update.observations],evidence:[prior.evidence,update.evidence].filter(Boolean).join('\n')} : update;
+   displayLive();
+ },{firstOnly:!remainingOnly,remainingOnly,accessConfirmed:true});
 }
 function applyHPrices(){
  if(step!==3||!liveCheck?.observations?.length||!parsed||appliedMessage)return;
@@ -195,6 +203,7 @@ document.addEventListener('click',e=>{
  case 'edit':listPage('push');break;
  case 'compare':compare();break;
  case 'example':text='6 x coffee';for(const id of ['bread','milk']){checked.add(id);stage.querySelector('[data-staple="'+id+'"]').checked=true;}stage.querySelector('textarea').value=text;updateList();stage.querySelector('textarea').focus({preventScroll:true});announce('Example list added.');break;
+ case 'more-h':if(step===3&&liveCheck?.remaining&&!['starting','running'].includes(liveCheck.phase))startPriceCheck(run,true);break;
  case 'apply-h':applyHPrices();break;
  case 'buy':buy();break;
  case 'dismiss':target.closest('dialog')?.close();break;
