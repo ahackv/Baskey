@@ -15,7 +15,8 @@ async function signature(secret,txt){const e=new TextEncoder();const key=await c
 const same=(a,b)=>a.length===b.length&&[...a].reduce((r,c,i)=>r|(c.charCodeAt(0)^b.charCodeAt(i)),0)===0;
 function shortText(v,n){return typeof v==='string'&&v.length>0&&v.length<=n}
 async function provider(path,env,options={}){
- const res=await fetch(api+path,{...options,redirect:'error',headers:{authorization:'Bearer '+env.HAI_API_KEY,'content-type':'application/json',...options.headers},signal:AbortSignal.timeout(12000)});
+ const res=await fetch(api+path,{...options,redirect:'manual',headers:{authorization:'Bearer '+env.HAI_API_KEY,'content-type':'application/json',...options.headers},signal:AbortSignal.timeout(12000)});
+ if(res.status>=300&&res.status<400)throw Error('H returned a redirect. Start a new check.');
  if(!res.ok)throw new Error(res.status===401||res.status===403?'H could not authorise this account.':res.status===429?'H has reached its usage limit.':'H could not complete this request.');
  if(res.status===204)return {};
  const body=await res.text();return body?JSON.parse(body):{};
