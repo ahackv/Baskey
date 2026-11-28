@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "currency": "GBP",
+  "asOf": "2026-11-28T12:00:00Z",
+  "stores": [
+    {
+      "id": "tesco",
+      "standardFee": 160,
+      "flexFee": 100,
+      "minimumSpend": 0,
+      "passThreshold": 0,
+      "offers": {
+        "eggs": {
+          "price": 175,
+          "member": 140,
+          "pack": 1
+        },
+        "milk": {
+          "price": 180,
+          "member": null,
+          "pack": 1
+        },
+        "pasta": {
+          "price": 165,
+          "member": null,
+          "pack": 1
+        },
+        "bread": {
+          "price": 145,
+          "member": null,
+          "pack": 1
+        },
+        "tomatoes": {
+          "price": 80,
+          "member": null,
+          "pack": 1
+        },
+        "coffee": {
+          "price": 440,
+          "member": 315,
+          "pack": 1
+        },
+        "rice": {
+          "price": 170,
+          "member": null,
+          "pack": 1
+        },
+        "butter": {
+          "price": 240,
+          "member": 205,
+          "pack": 1
+        },
+        "oats": {
+          "price": 150,
+          "member": null,
+          "pack": 1
+        },
+        "beans": {
+          "price": 100,
+          "member": null,
+          "pack": 1
+        }
+      }
+    },
+    {
+      "id": "sainsburys",
+      "standardFee": 140,
+      "flexFee": 50,
+      "minimumSpend": 0,
+      "passThreshold": 0,
+      "offers": {
+        "eggs": {
+          "price": 185,
+          "member": null,
+          "pack": 1
+        },
+        "milk": {
+          "price": 155,
+          "member": 145,
+          "pack": 1
+        },
+        "pasta": {
+          "price": 100,
+          "member": null,
+          "pack": 1
+        },
+        "bread": {
+          "price": 105,
+          "member": null,
+          "pack": 1
+        },
+        "tomatoes": {
+          "price": 55,
+          "member": null,
+          "pack": 1
+        },
+        "coffee": {
+          "price": 580,
+          "member": 470,
+          "pack": 1
+        },
+        "rice": {
+          "price": 125,
+          "member": null,
+          "pack": 1
+        },
+        "butter": {
+          "price": 255,
+          "member": null,
+          "pack": 1
+        },
+        "oats": {
+          "price": 115,
+          "member": null,
+          "pack": 1
+        },
+        "beans": {
+          "price": 80,
+          "member": null,
+          "pack": 1
+        }
+      }
+    },
+    {
+      "id": "coop",
+      "standardFee": 120,
+      "flexFee": 90,
+      "minimumSpend": 0,
+      "passThreshold": 0,
+      "offers": {
+        "eggs": {
+          "price": 210,
+          "member": 150,
+          "pack": 1
+        },
+        "milk": {
+          "price": 210,
+          "member": null,
+          "pack": 1
+        },
+        "pasta": {
+          "price": 190,
+          "member": null,
+          "pack": 1
+        },
+        "bread": {
+          "price": 140,
+          "member": 100,
+          "pack": 1
+        },
+        "tomatoes": {
+          "price": 100,
+          "member": null,
+          "pack": 1
+        },
+        "coffee": {
+          "price": 355,
+          "member": 305,
+          "pack": 1
+        },
+        "rice": {
+          "price": 180,
+          "member": null,
+          "pack": 1
+        },
+        "butter": {
+          "price": 225,
+          "member": null,
+          "pack": 1
+        },
+        "oats": {
+          "price": 175,
+          "member": null,
+          "pack": 1
+        },
+        "beans": {
+          "price": 90,
+          "member": null,
+          "pack": 1
+        }
+      }
+    }
+  ]
+}

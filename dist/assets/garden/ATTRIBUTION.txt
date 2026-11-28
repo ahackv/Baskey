@@ -1,0 +1,6 @@
+Garden SVG Icons — Zendesk Garden
+Copyright Zendesk. Distributed under Apache License 2.0. See LICENSE.md.
+
+Upstream: https://github.com/zendeskgarden/svg-icons
+Source directory: src/ (20px icon collection, retrieved 28 November 2026).
+The six SVG files in this directory are unmodified upstream assets.

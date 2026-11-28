@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "BasketPilot price checker",
+  "version": "1.1.0",
+  "description": "Check product prices and review a matching basket line at your request on Tesco or Sainsbury’s.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://www.tesco.com/*", "https://www.sainsburys.co.uk/*"],
+  "background": {"service_worker": "background.mjs", "type": "module"},
+  "content_scripts": [{"matches":["https://basketpilot.andrew-volovich.chatgpt.site/*"],"js":["bridge.js"]}]
+}

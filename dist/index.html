@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f1">
+  <meta name="description" content="Choose your loyalty cards, write a shopping list and compare UK grocery baskets with delivery included.">
+  <title>Choose your cards · BasketPilot</title>
+  <link rel="stylesheet" href="/shop.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="masthead">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13.5h24l-3.3 12H7.3zM9 13l6-8m8 8-6-8M12 17.5l.8 4m6.5-4-.8 4"/></svg></span>BasketPilot<span class="brand-period">.</span></div>
+      <div id="progress" aria-label="Step 1 of 4"><span>1 of 4</span><div class="progress-bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></div>
+    </header>
+    <main id="stage" tabindex="-1" aria-label="Your shop"><p>Opening your membership wallet…</p></main>
+    <div class="sr-only" role="status" aria-live="polite" id="announcement"></div>
+  </div>
+  <script type="module" src="/shop.mjs"></script>
+</body>
+</html>
